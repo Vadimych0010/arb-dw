@@ -10,7 +10,7 @@ CREATE INDEX ix_fpe_campaign ON dw.fact_player_event (campaign_key, event_type);
 CREATE VIEW dw.v_campaign_stats AS
 SELECT d.full_date, b.full_name AS buyer, c.campaign_id, c.flow_type, c.traffic_source,
        g.country_code AS geo, o.offer_name, k.creative_id, l.landing_id,
-       f.impressions, f.clicks, f.registrations, f.ftd_count, f.spend, f.revenue
+       f.impressions, f.clicks, f.unique_visits, f.registrations, f.ftd_count, f.spend, f.revenue
 FROM dw.fact_campaign_daily f
 JOIN dw.dim_date d     ON d.date_key = f.date_key
 JOIN dw.dim_buyer b    ON b.buyer_key = f.buyer_key
