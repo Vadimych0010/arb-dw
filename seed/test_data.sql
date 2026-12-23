@@ -15,7 +15,7 @@ INSERT INTO dw.dim_offer (offer_id, offer_name, vertical, partner_name, payout_m
 INSERT INTO dw.dim_geo (country_code, country_name, geo_tier) VALUES
 ('PL', 'Poland', 'T2'), ('CZ', 'Czechia', 'T2'), ('DE', 'Germany', 'T1'), ('AT', 'Austria', 'T1');
 
--- ставка за FTD по оферу і гео
+-- ставка CPA, яку дає офер за FTD, по гео
 CREATE TEMP TABLE payout (offer_id VARCHAR(20), geo CHAR(2), amount NUMERIC(10,2));
 INSERT INTO payout VALUES ('OF-101', 'PL', 120), ('OF-101', 'CZ', 110), ('OF-102', 'DE', 160),
                           ('OF-102', 'AT', 150), ('OF-103', 'PL', 90), ('OF-103', 'DE', 100);
@@ -30,9 +30,12 @@ SELECT 'ACC-' || lpad(g::text, 3, '0'), (ARRAY['PL','DE','CZ'])[1 + g % 3], (ARR
        'Tech 1', 35 + g * 2, CASE WHEN g % 5 = 0 THEN 'banned' ELSE 'active' END
 FROM generate_series(1, 12) g;
 
-INSERT INTO dw.dim_creative (creative_id, offer_id, version_num, creative_type, designer_name, request_id, created_date)
+INSERT INTO dw.dim_creative (creative_id, offer_id, version_num, params, designer_name, request_id, created_date)
 SELECT 'CR-' || lpad(g::text, 3, '0'), (ARRAY['OF-101','OF-102','OF-103'])[1 + g % 3], 1 + g / 7,
-       (ARRAY['video','image'])[1 + g % 2], 'Designer 1', 'TZ-' || (1 + g / 3), DATE '2026-10-01' + g * 2
+       jsonb_build_object('format', (ARRAY['video','image'])[1 + g % 2],
+                          'text', (ARRAY['Бонус 200% на перший деп', 'Виграв 5000 за вечір', 'Фріспіни за реєстрацію'])[1 + (g / 2) % 3],
+                          'slot', CASE WHEN g % 3 = 2 THEN NULL ELSE (ARRAY['Fruit 777', 'Gold Book', 'Wild Wolf'])[1 + (g / 3) % 3] END),
+       'Designer 1', 'TZ-' || (1 + g / 3), DATE '2026-10-01' + g * 2
 FROM generate_series(1, 18) g;
 
 INSERT INTO dw.dim_landing (landing_id, offer_id, landing_name, landing_type, language)
@@ -57,7 +60,7 @@ FROM dw.dim_campaign c;
 
 CREATE TEMP TABLE raw AS
 SELECT to_char(d, 'YYYYMMDD')::int AS date_key, m.campaign_key, g.geo_key, cr.creative_key, ln.landing_key,
-       m.offer_key, m.buyer_key, m.account_key, p.amount AS payout_amount,
+       m.offer_key, m.buyer_key, m.account_key, p.amount AS cpa_rate,
        m.quality * (0.85 + 0.3 * (cr.rn - 1)) * (0.9 + 0.2 * (ln.rn - 1))
          * CASE m.flow_type WHEN 'app' THEN 1.15 WHEN 'PWA' THEN 1.05 ELSE 0.85 END AS q,
        (3500 + random() * 3000)::bigint AS imp,
@@ -77,41 +80,50 @@ CROSS JOIN LATERAL generate_series(m.launch_date, LEAST(m.launch_date + 45, DATE
 
 INSERT INTO dw.fact_campaign_daily
 SELECT date_key, campaign_key, geo_key, creative_key, landing_key, offer_key, buyer_key, account_key,
-       imp, clk, reg, ftd, ROUND((imp * cpm / 1000)::numeric, 2), ftd * payout_amount
+       imp, clk, uv, reg, ftd, ROUND((imp * cpm / 1000)::numeric, 2), ftd * cpa_rate
 FROM raw
 CROSS JOIN LATERAL (SELECT (imp * ctr)::int AS clk) a
-CROSS JOIN LATERAL (SELECT round(clk * cr_reg)::int AS reg) b
-CROSS JOIN LATERAL (SELECT floor(reg * cr_ftd * q + random())::int AS ftd) c;
+CROSS JOIN LATERAL (SELECT round(clk * (0.80 + random() * 0.10))::int AS uv) u
+CROSS JOIN LATERAL (SELECT round(uv * cr_reg * 1.15)::int AS reg) b
+CROSS JOIN LATERAL (SELECT LEAST(reg, floor(reg * cr_ftd * q + random())::int) AS ftd) c;
 
--- гравці і їх події (постбеки)
-INSERT INTO dw.dim_player (player_id, reg_date, source_campaign)
-SELECT 'PL-' || f.date_key || '-' || f.campaign_key || '-' || f.geo_key || '-' || f.creative_key || '-' || f.landing_key || '-' || n,
-       d.full_date, c.campaign_id
+-- гравці = унікальні відвідувачі, їх події (постбеки): visit, registration, ftd, redeposit
+CREATE TEMP TABLE pl0 AS
+SELECT 'PL-' || f.date_key || '-' || f.campaign_key || '-' || f.geo_key || '-' || f.creative_key || '-' || f.landing_key || '-' || n AS player_id,
+       f.date_key, d.full_date, f.campaign_key, f.geo_key, f.offer_key, pa.amount AS cpa_rate, m.redep_rate,
+       n <= f.registrations AS is_reg, n <= f.ftd_count AS is_ftd
 FROM dw.fact_campaign_daily f
 JOIN dw.dim_date d ON d.date_key = f.date_key
-JOIN dw.dim_campaign c ON c.campaign_key = f.campaign_key
-CROSS JOIN LATERAL generate_series(1, f.ftd_count) n;
+JOIN dw.dim_geo g ON g.geo_key = f.geo_key
+JOIN dw.dim_offer o ON o.offer_key = f.offer_key
+JOIN payout pa ON pa.offer_id = o.offer_id AND pa.geo = g.country_code
+JOIN map m ON m.campaign_key = f.campaign_key
+CROSS JOIN LATERAL generate_series(1, f.unique_visits) n;
+
+INSERT INTO dw.dim_player (player_id, first_visit, source_campaign)
+SELECT p.player_id, p.full_date, c.campaign_id
+FROM pl0 p JOIN dw.dim_campaign c ON c.campaign_key = p.campaign_key;
 
 CREATE TEMP TABLE pl AS
-SELECT p.player_key, c.campaign_key, m.offer_key, split_part(p.player_id, '-', 4)::int AS geo_key,
-       m.redep_rate, p.reg_date, pa.amount AS payout_amount
-FROM dw.dim_player p
-JOIN dw.dim_campaign c ON c.campaign_id = p.source_campaign
-JOIN map m ON m.campaign_key = c.campaign_key
-JOIN dw.dim_offer o ON o.offer_key = m.offer_key
-JOIN dw.dim_geo g ON g.geo_key = split_part(p.player_id, '-', 4)::int
-JOIN payout pa ON pa.offer_id = o.offer_id AND pa.geo = g.country_code;
+SELECT d.player_key, p.* FROM pl0 p JOIN dw.dim_player d USING (player_id);
 
 CREATE SEQUENCE ev_seq;
 INSERT INTO dw.fact_player_event
-SELECT nextval('ev_seq'), to_char(reg_date, 'YYYYMMDD')::int, player_key, campaign_key, geo_key, offer_key,
-       'ftd', ROUND((20 + random() * 60)::numeric, 2), payout_amount, reg_date + TIME '12:00'
-FROM pl;
+SELECT nextval('ev_seq'), date_key, player_key, campaign_key, geo_key, offer_key,
+       e.event_type, 0, 0, full_date + e.t
+FROM pl
+CROSS JOIN LATERAL (VALUES ('visit', TIME '10:00', TRUE), ('registration', TIME '10:10', pl.is_reg)) e(event_type, t, ok)
+WHERE e.ok;
+
+INSERT INTO dw.fact_player_event
+SELECT nextval('ev_seq'), date_key, player_key, campaign_key, geo_key, offer_key,
+       'ftd', ROUND((20 + random() * 60)::numeric, 2), cpa_rate, full_date + TIME '12:00'
+FROM pl WHERE is_ftd;
 
 INSERT INTO dw.fact_player_event
 SELECT nextval('ev_seq'), to_char(dd, 'YYYYMMDD')::int, player_key, campaign_key, geo_key, offer_key,
        'redeposit', ROUND((30 + random() * 120)::numeric, 2), 0, dd + TIME '18:00'
 FROM pl
 CROSS JOIN LATERAL generate_series(1, 3) k
-CROSS JOIN LATERAL (SELECT LEAST(reg_date + k * 5, DATE '2026-12-31') AS dd) x
-WHERE random() < redep_rate / k;
+CROSS JOIN LATERAL (SELECT LEAST(full_date + k * 5, DATE '2026-12-31') AS dd) x
+WHERE is_ftd AND random() < redep_rate / k;
