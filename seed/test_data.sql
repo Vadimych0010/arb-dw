@@ -30,12 +30,12 @@ SELECT 'ACC-' || lpad(g::text, 3, '0'), (ARRAY['PL','DE','CZ'])[1 + g % 3], (ARR
        'Tech 1', 35 + g * 2, CASE WHEN g % 5 = 0 THEN 'banned' ELSE 'active' END
 FROM generate_series(1, 12) g;
 
-INSERT INTO dw.dim_creative (creative_id, offer_id, version_num, params, designer_name, request_id, created_date)
+INSERT INTO dw.dim_creative (creative_id, offer_id, version_num, params, designer_name, created_date)
 SELECT 'CR-' || lpad(g::text, 3, '0'), (ARRAY['OF-101','OF-102','OF-103'])[1 + g % 3], 1 + g / 7,
        jsonb_build_object('format', (ARRAY['video','image'])[1 + g % 2],
                           'text', (ARRAY['Бонус 200% на перший деп', 'Виграв 5000 за вечір', 'Фріспіни за реєстрацію'])[1 + (g / 2) % 3],
                           'slot', CASE WHEN g % 3 = 2 THEN NULL ELSE (ARRAY['Fruit 777', 'Gold Book', 'Wild Wolf'])[1 + (g / 3) % 3] END),
-       'Designer 1', 'TZ-' || (1 + g / 3), DATE '2026-10-01' + g * 2
+       'Designer 1', DATE '2026-10-01' + g * 2
 FROM generate_series(1, 18) g;
 
 INSERT INTO dw.dim_landing (landing_id, offer_id, landing_name, landing_type, language)
