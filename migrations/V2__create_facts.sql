@@ -10,10 +10,11 @@ CREATE TABLE dw.fact_campaign_daily (
     account_key    INTEGER NOT NULL REFERENCES dw.dim_account (account_key),
     impressions    BIGINT NOT NULL DEFAULT 0,
     clicks         INTEGER NOT NULL DEFAULT 0,
+    unique_visits  INTEGER NOT NULL DEFAULT 0,
     registrations  INTEGER NOT NULL DEFAULT 0,
     ftd_count      INTEGER NOT NULL DEFAULT 0,
     spend          NUMERIC(12,2) NOT NULL DEFAULT 0,   -- з API рекламної мережі
-    revenue        NUMERIC(12,2) NOT NULL DEFAULT 0,   -- виплати партнерки
+    revenue        NUMERIC(12,2) NOT NULL DEFAULT 0,   -- FTD x ставка CPA офера
     PRIMARY KEY (date_key, campaign_key, geo_key, creative_key, landing_key)
 ) PARTITION BY RANGE (date_key);
 
@@ -24,9 +25,9 @@ CREATE TABLE dw.fact_player_event (
     campaign_key    INTEGER NOT NULL REFERENCES dw.dim_campaign (campaign_key),
     geo_key         INTEGER NOT NULL REFERENCES dw.dim_geo (geo_key),
     offer_key       INTEGER NOT NULL REFERENCES dw.dim_offer (offer_key),
-    event_type      VARCHAR(12) NOT NULL CHECK (event_type IN ('registration', 'ftd', 'redeposit')),
+    event_type      VARCHAR(12) NOT NULL CHECK (event_type IN ('visit', 'registration', 'ftd', 'redeposit')),
     deposit_amount  NUMERIC(12,2) NOT NULL DEFAULT 0,
-    payout          NUMERIC(12,2) NOT NULL DEFAULT 0,
+    payout          NUMERIC(12,2) NOT NULL DEFAULT 0,  -- ставка CPA офера, тільки для ftd
     event_ts        TIMESTAMP NOT NULL,
     PRIMARY KEY (event_id, date_key)
 ) PARTITION BY RANGE (date_key);
