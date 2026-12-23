@@ -1,0 +1,139 @@
+@startuml dw_star_schema
+!theme plain
+skinparam defaultFontName "Liberation Sans"
+skinparam defaultFontSize 12
+skinparam dpi 150
+skinparam linetype ortho
+skinparam nodesep 30
+skinparam ArrowColor #333333
+skinparam RoundCorner 8
+skinparam ranksep 60
+hide circle
+hide methods
+
+skinparam class {
+  BackgroundColor<<fact>> #FFF2CC
+  BorderColor<<fact>> #B58900
+  BackgroundColor<<dim>> #EAF2FB
+  BorderColor<<dim>> #2F5D8A
+}
+
+entity "dim_date" as dd <<dim>> {
+  * date_key : INTEGER <<PK>>
+  --
+  full_date : DATE
+  month_num : SMALLINT
+  quarter_num : SMALLINT
+  year_num : SMALLINT
+  iso_week : SMALLINT
+  is_weekend : BOOLEAN
+}
+entity "dim_campaign" as dc <<dim>> {
+  * campaign_key : SERIAL <<PK>>
+  --
+  campaign_id : VARCHAR(30)
+  traffic_source : VARCHAR(30)
+  flow_type : VARCHAR(5)
+  launch_date : DATE
+  status : VARCHAR(10)
+}
+entity "dim_creative" as dk <<dim>> {
+  * creative_key : SERIAL <<PK>>
+  --
+  creative_id : VARCHAR(30)
+  version_num : SMALLINT
+  creative_type : VARCHAR(10)
+  designer_name : VARCHAR(100)
+  request_id : VARCHAR(20)
+}
+entity "dim_offer" as dof <<dim>> {
+  * offer_key : SERIAL <<PK>>
+  --
+  offer_id : VARCHAR(20)
+  vertical : VARCHAR(30)
+  partner_name : VARCHAR(100)
+  payout_model : VARCHAR(10)
+}
+entity "dim_geo" as dg <<dim>> {
+  * geo_key : SERIAL <<PK>>
+  --
+  country_code : CHAR(2)
+  country_name : VARCHAR(50)
+  geo_tier : VARCHAR(5)
+}
+entity "dim_landing" as dl <<dim>> {
+  * landing_key : SERIAL <<PK>>
+  --
+  landing_id : VARCHAR(20)
+  landing_name : VARCHAR(100)
+  landing_type : VARCHAR(12)
+  language : CHAR(2)
+}
+entity "dim_buyer" as db <<dim>> {
+  * buyer_key : SERIAL <<PK>>
+  --
+  employee_id : VARCHAR(20)
+  full_name : VARCHAR(100)
+  traffic_source : VARCHAR(30)
+}
+entity "dim_account" as da <<dim>> {
+  * account_key : SERIAL <<PK>>
+  --
+  account_id : VARCHAR(30)
+  geo : CHAR(2)
+  prepared_by : VARCHAR(100)
+  warmup_cost : NUMERIC(10,2)
+  status : VARCHAR(10)
+}
+entity "dim_player" as dp <<dim>> {
+  * player_key : SERIAL <<PK>>
+  --
+  player_id : VARCHAR(40)
+  reg_date : DATE
+}
+
+entity "fact_campaign_daily" as fcd <<fact>> {
+  * date_key : INTEGER <<FK>>
+  * campaign_key : INTEGER <<FK>>
+  * geo_key : INTEGER <<FK>>
+  * creative_key : INTEGER <<FK>>
+  * landing_key : INTEGER <<FK>>
+  offer_key : INTEGER <<FK>>
+  buyer_key : INTEGER <<FK>>
+  account_key : INTEGER <<FK>>
+  --
+  impressions : BIGINT
+  clicks : INTEGER
+  registrations : INTEGER
+  ftd_count : INTEGER
+  spend : NUMERIC(12,2)
+  revenue : NUMERIC(12,2)
+}
+entity "fact_player_event" as fpe <<fact>> {
+  * event_id : BIGINT
+  * date_key : INTEGER <<FK>>
+  player_key : INTEGER <<FK>>
+  campaign_key : INTEGER <<FK>>
+  geo_key : INTEGER <<FK>>
+  offer_key : INTEGER <<FK>>
+  --
+  event_type : VARCHAR(12)
+  deposit_amount : NUMERIC(12,2)
+  payout : NUMERIC(12,2)
+  event_ts : TIMESTAMP
+}
+
+dk  ||--o{ fcd
+dl  ||--o{ fcd
+db  ||--o{ fcd
+da  ||--o{ fcd
+fcd }o--|| dd
+fcd }o--|| dc
+fcd }o--|| dg
+fcd }o--|| dof
+dd  ||--o{ fpe
+dc  ||--o{ fpe
+dg  ||--o{ fpe
+dof ||--o{ fpe
+dp  ||--o{ fpe
+@enduml
