@@ -62,7 +62,7 @@ CREATE TABLE dw.dim_creative (
     creative_id    VARCHAR(30) NOT NULL UNIQUE,
     offer_id       VARCHAR(20) NOT NULL,
     version_num    SMALLINT NOT NULL,
-    creative_type  VARCHAR(10) NOT NULL CHECK (creative_type IN ('video', 'image')),
+    params         JSONB NOT NULL,             -- формат, текст, слот
     designer_name  VARCHAR(100) NOT NULL,
     request_id     VARCHAR(20) NOT NULL,       -- ТЗ, за яким зроблено креатив
     created_date   DATE NOT NULL
@@ -81,6 +81,6 @@ CREATE TABLE dw.dim_campaign (
 CREATE TABLE dw.dim_player (
     player_key       SERIAL PRIMARY KEY,
     player_id        VARCHAR(40) NOT NULL UNIQUE,
-    reg_date         DATE NOT NULL,
+    first_visit      DATE NOT NULL,
     source_campaign  VARCHAR(30) NOT NULL
 );
