@@ -64,7 +64,6 @@ CREATE TABLE dw.dim_creative (
     version_num    SMALLINT NOT NULL,
     params         JSONB NOT NULL,             -- формат, текст, слот
     designer_name  VARCHAR(100) NOT NULL,
-    request_id     VARCHAR(20) NOT NULL,       -- ТЗ, за яким зроблено креатив
     created_date   DATE NOT NULL
 );
 
