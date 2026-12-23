@@ -42,7 +42,7 @@ entity "dim_creative" as dk <<dim>> {
   --
   creative_id : VARCHAR(30)
   version_num : SMALLINT
-  creative_type : VARCHAR(10)
+  params : JSONB
   designer_name : VARCHAR(100)
   request_id : VARCHAR(20)
 }
