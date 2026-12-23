@@ -89,7 +89,7 @@ entity "dim_player" as dp <<dim>> {
   * player_key : SERIAL <<PK>>
   --
   player_id : VARCHAR(40)
-  reg_date : DATE
+  first_visit : DATE
 }
 
 entity "fact_campaign_daily" as fcd <<fact>> {
@@ -104,6 +104,7 @@ entity "fact_campaign_daily" as fcd <<fact>> {
   --
   impressions : BIGINT
   clicks : INTEGER
+  unique_visits : INTEGER
   registrations : INTEGER
   ftd_count : INTEGER
   spend : NUMERIC(12,2)
