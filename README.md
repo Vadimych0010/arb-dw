@@ -11,7 +11,7 @@
 - migrations/ - DDL, міграції по версіях (V1, V2, V3)
 - seed/test_data.sql - згенеровані тестові дані
 - queries/ - запити під 3 звіти: звіт баєра (Q1, Q1b), звіт по чеках (Q2), звіт по оферах (Q3)
-- docs/dw_star_schema.puml, .png - схема сховища
+- docs/dw_star_schema.puml - схема сховища (PlantUML)
 - docs/sprint_backlog.md - задачі спринту для трекера
 - docs/review_checklist.md - чекліст рецензії
 
