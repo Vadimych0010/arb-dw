@@ -44,7 +44,6 @@ entity "dim_creative" as dk <<dim>> {
   version_num : SMALLINT
   params : JSONB
   designer_name : VARCHAR(100)
-  request_id : VARCHAR(20)
 }
 entity "dim_offer" as dof <<dim>> {
   * offer_key : SERIAL <<PK>>
