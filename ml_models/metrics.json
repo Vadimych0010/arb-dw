@@ -1,0 +1,53 @@
+{
+  "adsets": 399,
+  "tested": 330,
+  "best": "Регресія Пуассона",
+  "models": {
+    "Середня ціна": {
+      "deviance": 1.473,
+      "mae_ftd": 0.819
+    },
+    "Регресія Пуассона": {
+      "deviance": 1.238,
+      "mae_ftd": 0.729
+    },
+    "Random Forest": {
+      "deviance": 1.352,
+      "mae_ftd": 0.792
+    },
+    "Gradient Boosting": {
+      "deviance": 1.303,
+      "mae_ftd": 0.768
+    }
+  },
+  "decisions": {
+    "Лишити": {
+      "adsets": 73,
+      "ftd": 92,
+      "ftd_price": 139.7
+    },
+    "Ще день": {
+      "adsets": 155,
+      "ftd": 117,
+      "ftd_price": 240.4
+    },
+    "Пауза": {
+      "adsets": 102,
+      "ftd": 46,
+      "ftd_price": 395.6
+    },
+    "Усі": {
+      "adsets": 330,
+      "ftd": 255,
+      "ftd_price": 232.0
+    }
+  },
+  "weights": {
+    "ctr": 0.22,
+    "uv_cost": -0.02,
+    "reg_cost": -0.07,
+    "ftd": 0.25,
+    "ctr_change": 0.14,
+    "uv_cost_change": -0.03
+  }
+}

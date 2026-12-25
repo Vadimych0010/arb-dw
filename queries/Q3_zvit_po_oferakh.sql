@@ -1,6 +1,6 @@
 -- Q3. Звіт по оферах: стата, зведена до офера і гео (обидва факти)
 WITH st AS (
-    SELECT offer_key, geo_key, SUM(spend) AS spend, SUM(revenue) AS revenue, SUM(ftd_count) AS ftd
+    SELECT offer_key, geo_key, SUM(spend) AS spend, SUM(revenue) AS revenue, SUM(ftd_count + ftd_late) AS ftd
     FROM dw.fact_campaign_daily
     GROUP BY offer_key, geo_key
 ), ch AS (

@@ -1,28 +1,29 @@
 -- V2: таблиці фактів, партиції по місяцях
 CREATE TABLE dw.fact_campaign_daily (
     date_key       INTEGER NOT NULL REFERENCES dw.dim_date (date_key),
-    campaign_key   INTEGER NOT NULL REFERENCES dw.dim_campaign (campaign_key),
-    geo_key        INTEGER NOT NULL REFERENCES dw.dim_geo (geo_key),
+    adset_key      INTEGER NOT NULL REFERENCES dw.dim_adset (adset_key),
     creative_key   INTEGER NOT NULL REFERENCES dw.dim_creative (creative_key),
+    account_key    INTEGER NOT NULL REFERENCES dw.dim_account (account_key),
+    buyer_key      INTEGER NOT NULL REFERENCES dw.dim_buyer (buyer_key),
+    geo_key        INTEGER NOT NULL REFERENCES dw.dim_geo (geo_key),
     landing_key    INTEGER NOT NULL REFERENCES dw.dim_landing (landing_key),
     offer_key      INTEGER NOT NULL REFERENCES dw.dim_offer (offer_key),
-    buyer_key      INTEGER NOT NULL REFERENCES dw.dim_buyer (buyer_key),
-    account_key    INTEGER NOT NULL REFERENCES dw.dim_account (account_key),
-    impressions    BIGINT NOT NULL DEFAULT 0,
+    impressions    INTEGER NOT NULL DEFAULT 0,
     clicks         INTEGER NOT NULL DEFAULT 0,
     unique_visits  INTEGER NOT NULL DEFAULT 0,
     registrations  INTEGER NOT NULL DEFAULT 0,
-    ftd_count      INTEGER NOT NULL DEFAULT 0,
-    spend          NUMERIC(12,2) NOT NULL DEFAULT 0,   -- з API рекламної мережі
-    revenue        NUMERIC(12,2) NOT NULL DEFAULT 0,   -- FTD x ставка CPA офера
-    PRIMARY KEY (date_key, campaign_key, geo_key, creative_key, landing_key)
+    ftd_count      INTEGER NOT NULL DEFAULT 0,        -- FTD у день реєстрації
+    ftd_late       INTEGER NOT NULL DEFAULT 0,        -- FTD дог, прийшли пізніше
+    spend          NUMERIC(12,2) NOT NULL DEFAULT 0,  -- з API рекламної мережі
+    revenue        NUMERIC(12,2) NOT NULL DEFAULT 0,  -- (FTD + FTD дог) x ставка CPA офера
+    PRIMARY KEY (date_key, adset_key, creative_key)
 ) PARTITION BY RANGE (date_key);
 
 CREATE TABLE dw.fact_player_event (
     event_id        BIGINT NOT NULL,
     date_key        INTEGER NOT NULL REFERENCES dw.dim_date (date_key),
     player_key      INTEGER NOT NULL REFERENCES dw.dim_player (player_key),
-    campaign_key    INTEGER NOT NULL REFERENCES dw.dim_campaign (campaign_key),
+    adset_key       INTEGER NOT NULL REFERENCES dw.dim_adset (adset_key),
     geo_key         INTEGER NOT NULL REFERENCES dw.dim_geo (geo_key),
     offer_key       INTEGER NOT NULL REFERENCES dw.dim_offer (offer_key),
     event_type      VARCHAR(12) NOT NULL CHECK (event_type IN ('visit', 'registration', 'ftd', 'redeposit')),

@@ -1,5 +1,4 @@
 @startuml dw_star_schema
-!theme plain
 skinparam defaultFontName "Liberation Sans"
 skinparam defaultFontSize 12
 skinparam dpi 150
@@ -28,14 +27,17 @@ entity "dim_date" as dd <<dim>> {
   iso_week : SMALLINT
   is_weekend : BOOLEAN
 }
-entity "dim_campaign" as dc <<dim>> {
-  * campaign_key : SERIAL <<PK>>
+entity "dim_adset" as dc <<dim>> {
+  * adset_key : SERIAL <<PK>>
   --
+  adset_name : VARCHAR(80)
   campaign_id : VARCHAR(30)
-  traffic_source : VARCHAR(30)
   flow_type : VARCHAR(5)
+  gender : VARCHAR(2)
+  age_range : VARCHAR(5)
   launch_date : DATE
   status : VARCHAR(10)
+  pause_reason : VARCHAR(30)
 }
 entity "dim_creative" as dk <<dim>> {
   * creative_key : SERIAL <<PK>>
@@ -79,9 +81,8 @@ entity "dim_account" as da <<dim>> {
   * account_key : SERIAL <<PK>>
   --
   account_id : VARCHAR(30)
-  geo : CHAR(2)
-  prepared_by : VARCHAR(100)
-  warmup_cost : NUMERIC(10,2)
+  soc : VARCHAR(10)
+  account_type : VARCHAR(20)
   status : VARCHAR(10)
 }
 entity "dim_player" as dp <<dim>> {
@@ -93,19 +94,20 @@ entity "dim_player" as dp <<dim>> {
 
 entity "fact_campaign_daily" as fcd <<fact>> {
   * date_key : INTEGER <<FK>>
-  * campaign_key : INTEGER <<FK>>
-  * geo_key : INTEGER <<FK>>
+  * adset_key : INTEGER <<FK>>
   * creative_key : INTEGER <<FK>>
-  * landing_key : INTEGER <<FK>>
-  offer_key : INTEGER <<FK>>
-  buyer_key : INTEGER <<FK>>
   account_key : INTEGER <<FK>>
+  buyer_key : INTEGER <<FK>>
+  geo_key : INTEGER <<FK>>
+  landing_key : INTEGER <<FK>>
+  offer_key : INTEGER <<FK>>
   --
-  impressions : BIGINT
+  impressions : INTEGER
   clicks : INTEGER
   unique_visits : INTEGER
   registrations : INTEGER
   ftd_count : INTEGER
+  ftd_late : INTEGER
   spend : NUMERIC(12,2)
   revenue : NUMERIC(12,2)
 }
@@ -113,7 +115,7 @@ entity "fact_player_event" as fpe <<fact>> {
   * event_id : BIGINT
   * date_key : INTEGER <<FK>>
   player_key : INTEGER <<FK>>
-  campaign_key : INTEGER <<FK>>
+  adset_key : INTEGER <<FK>>
   geo_key : INTEGER <<FK>>
   offer_key : INTEGER <<FK>>
   --

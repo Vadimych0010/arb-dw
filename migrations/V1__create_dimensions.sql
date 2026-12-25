@@ -49,37 +49,38 @@ CREATE TABLE dw.dim_buyer (
 
 CREATE TABLE dw.dim_account (
     account_key    SERIAL PRIMARY KEY,
-    account_id     VARCHAR(30) NOT NULL UNIQUE,
-    geo            CHAR(2) NOT NULL,
+    account_id     VARCHAR(30) NOT NULL UNIQUE,   -- рекламний акаунт
+    soc            VARCHAR(10) NOT NULL,          -- соц, з якого відкритий акаунт
     account_type   VARCHAR(20) NOT NULL,
-    prepared_by    VARCHAR(100) NOT NULL,
-    warmup_cost    NUMERIC(10,2) NOT NULL,
     status         VARCHAR(10) NOT NULL CHECK (status IN ('active', 'banned'))
 );
 
 CREATE TABLE dw.dim_creative (
     creative_key   SERIAL PRIMARY KEY,
-    creative_id    VARCHAR(30) NOT NULL UNIQUE,
+    creative_id    VARCHAR(30) NOT NULL UNIQUE,   -- тип-слот-формат-версія
     offer_id       VARCHAR(20) NOT NULL,
     version_num    SMALLINT NOT NULL,
-    params         JSONB NOT NULL,             -- формат, текст, слот
+    params         JSONB NOT NULL,                -- тип, слот, формат, текст
     designer_name  VARCHAR(100) NOT NULL,
     created_date   DATE NOT NULL
 );
 
-CREATE TABLE dw.dim_campaign (
-    campaign_key    SERIAL PRIMARY KEY,
-    campaign_id     VARCHAR(30) NOT NULL UNIQUE,
-    campaign_name   VARCHAR(100) NOT NULL,
-    traffic_source  VARCHAR(30) NOT NULL,
-    flow_type       VARCHAR(5) NOT NULL CHECK (flow_type IN ('PWA', 'link', 'app')),  -- ПВА / лінк / прила
-    launch_date     DATE NOT NULL,
-    status          VARCHAR(10) NOT NULL CHECK (status IN ('active', 'scaled', 'stopped'))
+CREATE TABLE dw.dim_adset (
+    adset_key      SERIAL PRIMARY KEY,
+    adset_name     VARCHAR(80) NOT NULL UNIQUE,   -- гео_потік_соц_акаунт_кампанія_адсет
+    campaign_id    VARCHAR(30) NOT NULL,
+    -- ПВА / лінк / прила
+    flow_type      VARCHAR(5) NOT NULL CHECK (flow_type IN ('PWA', 'link', 'app')),
+    gender         VARCHAR(2) NOT NULL CHECK (gender IN ('m', 'mw')),
+    age_range      VARCHAR(5) NOT NULL,
+    launch_date    DATE NOT NULL,
+    status         VARCHAR(10) NOT NULL CHECK (status IN ('active', 'paused')),
+    pause_reason   VARCHAR(30)                    -- чому поставили на паузу
 );
 
 CREATE TABLE dw.dim_player (
     player_key       SERIAL PRIMARY KEY,
     player_id        VARCHAR(40) NOT NULL UNIQUE,
     first_visit      DATE NOT NULL,
-    source_campaign  VARCHAR(30) NOT NULL
+    source_adset     VARCHAR(80) NOT NULL
 );
