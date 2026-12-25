@@ -37,7 +37,7 @@ FROM (SELECT o, (ARRAY['Vid', 'Img'])[1 + n % 2] AS tp,
              (ARRAY['Fruit 777', 'Gold Book', 'Lucky Star', 'Red Seven', 'Football', 'Tennis'])[(o - 1) * 2 + 1 + (n / 2) % 2] AS slot,
              (ARRAY['A', 'B', 'C'])[1 + n % 3] AS fmt, 1 + n / 4 AS ver,
              (ARRAY['Бонус 200% на перший деп', 'Виграв 5000 за вечір', 'Фріспіни за реєстрацію'])[1 + n % 3] AS txt
-      FROM generate_series(1, 3) o CROSS JOIN generate_series(0, 7) n) x;
+      FROM generate_series(1, 3) o CROSS JOIN generate_series(0, 15) n) x;
 
 INSERT INTO dw.dim_landing (landing_id, offer_id, landing_name, landing_type, language)
 SELECT 'LND-' || lpad(g::text, 2, '0'), (ARRAY['OF-101','OF-102','OF-103'])[1 + g % 3],
@@ -45,23 +45,30 @@ SELECT 'LND-' || lpad(g::text, 2, '0'), (ARRAY['OF-101','OF-102','OF-103'])[1 + 
        (ARRAY['pl','de','pl'])[1 + g % 3]
 FROM generate_series(1, 6) g;
 
--- адсети: 27 кампаній по 15 адсетів. uc - ціна уніка в перший день, trend - на скільки вона росте за день,
+-- кампанії: 240 штук, у кожній від 1 до 20 адсетів. k_c - наскільки кампанія дорожча чи дешевша за середню
+CREATE TEMP TABLE camp AS
+SELECT c, 'camp' || CASE WHEN c < 100 THEN lpad(c::text, 2, '0') ELSE c::text END AS campaign_id,
+       1 + c % 3 AS buyer_key, 1 + c % 12 AS account_key, 1 + (c / 3) % 3 AS offer_key, DATE '2026-10-01' + c / 3 AS start_date,
+       LEAST(20, GREATEST(1, round(exp(random_normal(1.6, 0.7)))))::int AS n_ad, exp(random_normal(0, 0.18)) AS k_c,
+       CASE WHEN random() < 0.12 THEN 0.10 ELSE 0.30 + random() * 0.40 END AS redep_rate
+FROM generate_series(1, 240) c;
+
+-- адсети: бюджети різні (більшість малі, кілька великих), uc - ціна уніка в перший день, trend - на скільки вона росте за день,
 -- u2r - унік в регу, r2d - рега в FTD
 CREATE TEMP TABLE m AS
-SELECT row_number() OVER (ORDER BY c, a) AS adset_key, 'camp' || lpad(c::text, 2, '0') AS campaign_id, a,
-       1 + c % 3 AS buyer_key, 1 + c % 12 AS account_key, 1 + (c / 3) % 3 AS offer_key,
+SELECT row_number() OVER (ORDER BY c, a) AS adset_key, camp.*, a,
        (ARRAY['PWA', 'PWA', 'link', 'app'])[1 + (c * 7 + a / 5) % 4] AS flow_type,
        (ARRAY['m', 'm', 'mw'])[1 + a % 3] AS gender, (ARRAY['18-65', '18-65', '25-65'])[1 + (a / 3) % 3] AS age_range,
-       DATE '2026-10-01' + (c - 1) * 5 / 2 + (a / 2) * 2 AS launch_date,
-       CASE WHEN c IN (4, 13, 22) THEN 0.10 ELSE 0.35 + (c % 4) * 0.08 END AS redep_rate,
-       exp(random_normal(0, 0.40)) AS k_uc, exp(random_normal(0, 0.25)) AS k_u2r, exp(random_normal(0, 0.45)) AS k_r2d, random_normal(0.05, 0.10) AS trend,
-       random() AS r_life, 40 + random() * 40 AS budget
-FROM generate_series(1, 27) c CROSS JOIN generate_series(1, 15) a;
+       start_date + (a - 1) / 4 AS launch_date, k_c * exp(random_normal(0, 0.35)) AS k_uc,
+       exp(random_normal(0, 0.20)) AS k_u2r, exp(random_normal(0, 0.40)) AS k_r2d, exp(random_normal(0, 0.40)) AS k_ctr,
+       random_normal(0.05, 0.10) AS trend, LEAST(350, GREATEST(8, exp(random_normal(3.7, 0.8)))) AS budget,
+       (ARRAY[1, 1, 1, 1, 1, 2, 2, 3, 4, 5])[1 + floor(random() * 10)::int] AS n_cr
+FROM camp CROSS JOIN LATERAL generate_series(1, n_ad) a;
 
 CREATE TEMP TABLE ad AS
 SELECT m.*, p.geo_key, p.amount AS cpa_rate, g.country_code,
-       CASE g.geo_tier WHEN 'T1' THEN 12.5 ELSE 10.0 END * k_uc * CASE flow_type WHEN 'PWA' THEN 0.95 WHEN 'app' THEN 1.0 ELSE 1.1 END AS uc,
-       LEAST(0.48 * k_u2r, 0.85) AS u2r, LEAST(0.10 * k_r2d, 0.50) AS r2d
+       CASE g.geo_tier WHEN 'T1' THEN 27 ELSE 22 END * k_uc * CASE flow_type WHEN 'PWA' THEN 0.95 WHEN 'app' THEN 1.0 ELSE 1.1 END AS uc,
+       LEAST(0.54 * k_u2r, 0.90) AS u2r, LEAST(0.14 * k_r2d, 0.60) AS r2d
 FROM m
 JOIN LATERAL (SELECT * FROM payout WHERE payout.offer_key = m.offer_key ORDER BY geo_key OFFSET (m.a % 2) LIMIT 1) p ON TRUE
 JOIN dw.dim_geo g ON g.geo_key = p.geo_key;
@@ -72,37 +79,51 @@ SELECT concat_ws('_', ad.country_code, ad.flow_type, ac.soc, ac.account_id, ad.c
 FROM ad JOIN dw.dim_account ac ON ac.account_key = ad.account_key
 ORDER BY ad.adset_key;
 
--- останній день: слабкий адсет крутиться 6 днів, нормальний 6-14 або поки унік чи рега не вийдуть за пороги 15 і 30
-CREATE TEMP TABLE life AS
-SELECT adset_key, GREATEST(5, LEAST(5 + r_life * 8, CASE WHEN trend > 0.01 THEN ln(LEAST(15, 30 * u2r) / uc) / trend + 2 ELSE 13 END))::int AS last_n
-FROM ad;
+-- день x адсет x крео: спенд по днях стрибає, між крео ділиться нерівно. Коли адсет вигорає, CTR падає, а унік дорожчає
+CREATE TEMP TABLE days AS
+SELECT ad.*, n, launch_date + n AS dt, budget * exp(random_normal(0, 0.45)) AS day_spend, random() AS r_stop
+FROM ad CROSS JOIN LATERAL generate_series(0, LEAST(20, DATE '2026-12-20' - launch_date)) n;
 
--- день x адсет x крео: спенд, покази, кліки. Коли адсет вигорає, CTR падає, а унік дорожчає
 CREATE TEMP TABLE raw AS
-SELECT ad.*, d::date AS dt, cr.creative_key, cr.k_cr, ln.landing_key, ad.uc * exp(ad.trend * n.n) AS uc_day,
-       round((ad.budget / 2 * (0.7 + random() * 0.6))::numeric, 2) AS spend,
-       12 + random() * 10 AS cpm, (0.045 + random() * 0.015) / sqrt(ad.k_uc) * exp(-0.8 * ad.trend * n.n) AS ctr
-FROM ad
-JOIN life USING (adset_key)
-JOIN LATERAL (SELECT creative_key, 0.85 + 0.3 * ((creative_key * 5) % 8) / 7.0 AS k_cr
-              FROM dw.dim_creative WHERE offer_id = 'OF-10' || ad.offer_key
-              ORDER BY creative_key OFFSET (ad.a % 7) LIMIT 2) cr ON TRUE
-JOIN LATERAL (SELECT landing_key FROM dw.dim_landing WHERE offer_id = 'OF-10' || ad.offer_key
-              ORDER BY landing_key OFFSET (ad.a / 2 % 2) LIMIT 1) ln ON TRUE
-CROSS JOIN LATERAL generate_series(ad.launch_date, LEAST(ad.launch_date + life.last_n, DATE '2026-12-20'), INTERVAL '1 day') d
-CROSS JOIN LATERAL (SELECT d::date - ad.launch_date AS n) n;
+SELECT x.*, uc * exp(trend * n) / k_cr AS uc_day,
+       round((day_spend * w / SUM(w) OVER (PARTITION BY adset_key, n))::numeric, 2) + 0.5 AS spend,
+       CASE WHEN country_code IN ('DE', 'AT') THEN 52 ELSE 42 END * exp(random_normal(0, 0.30)) AS cpm,
+       LEAST(0.45, 0.16 * k_ctr / sqrt(k_uc) * exp(random_normal(0, 0.15) - 0.8 * trend * n)) AS ctr
+FROM (SELECT d.*, cr.creative_key, cr.k_cr, ln.landing_key, exp(random_normal(0, 0.7)) AS w
+      FROM days d
+      JOIN LATERAL (SELECT creative_key, 0.80 + 0.40 * ((creative_key * 5) % 16) / 15.0 AS k_cr
+                    FROM dw.dim_creative WHERE offer_id = 'OF-10' || d.offer_key
+                    ORDER BY (creative_key * 7 + d.adset_key * 5) % 16, creative_key LIMIT d.n_cr) cr ON TRUE
+      JOIN LATERAL (SELECT landing_key FROM dw.dim_landing WHERE offer_id = 'OF-10' || d.offer_key
+                    ORDER BY landing_key OFFSET (d.a / 2 % 2) LIMIT 1) ln ON TRUE) x;
 
-CREATE TEMP TABLE day_ad AS
+CREATE TEMP TABLE day_all AS
 SELECT row_number() OVER (ORDER BY dt, adset_key, creative_key) AS row_id, raw.*, x.imp, round(x.imp * ctr)::int AS clk
 FROM raw CROSS JOIN LATERAL (SELECT round(spend / cpm * 1000)::int AS imp) x;
 
--- кожен клік з шансом стає уніком, унік - регою, рега - FTD (частина FTD приходить через 1-4 дні)
-CREATE TEMP TABLE pl0 AS
-SELECT 'PL-' || row_id || '-' || n AS player_id, z.*, z.is_reg AND random() < z.r2d AS is_ftd,
-       CASE WHEN random() < 0.18 THEN 1 + floor(random() * 4)::int ELSE 0 END AS late_days
+-- унік приходить з кліка, далі унік - рега - FTD (частина FTD приходить через 1-4 дні)
+CREATE TEMP TABLE pl_all AS
+SELECT 'PL-' || row_id || '-' || i AS player_id, z.*, z.is_reg AND random() < z.r2d AS is_ftd,
+       CASE WHEN random() < 0.12 THEN 1 + floor(random() * 4)::int ELSE 0 END AS late_days
 FROM (SELECT y.*, random() < y.u2r AS is_reg
-      FROM (SELECT t.*, n, random() AS r FROM day_ad t CROSS JOIN LATERAL generate_series(1, t.clk) n) y
-      WHERE y.r < LEAST(y.spend / (y.uc_day / y.k_cr) / NULLIF(y.clk, 0), 1)) z;
+      FROM (SELECT t.*, i, random() AS r, LEAST(t.clk, ceil(3 * t.spend / t.uc_day)::int + 5) AS tries
+            FROM day_all t CROSS JOIN LATERAL generate_series(1, LEAST(t.clk, ceil(3 * t.spend / t.uc_day)::int + 5)) i) y
+      WHERE y.r < y.spend / y.uc_day / y.tries) z;
+
+-- баєр щодня вирішує, чи лишати адсет: без уніків майже завжди вимикає, дорогі частіше вимикає, добрі лишає
+CREATE TEMP TABLE alive AS
+SELECT adset_key, n, COALESCE(bool_and(r_stop < p_stay) OVER (PARTITION BY adset_key ORDER BY n ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), TRUE) AS ok
+FROM (SELECT t.*, CASE WHEN uv = 0 THEN 0.35 WHEN ftd > 0 AND sp <= ftd * cpa_rate THEN 0.92
+                       WHEN sp <= 15 * uv AND sp <= 30 * GREATEST(reg, 1) THEN 0.88 ELSE 0.60 END AS p_stay
+      FROM (SELECT adset_key, n, r_stop, cpa_rate, SUM(s) OVER w AS sp, SUM(u) OVER w AS uv, SUM(g) OVER w AS reg, SUM(f) OVER w AS ftd
+            FROM (SELECT d.adset_key, d.n, d.r_stop, d.cpa_rate, d.s, COALESCE(p.u, 0) AS u, COALESCE(p.g, 0) AS g, COALESCE(p.f, 0) AS f
+                  FROM (SELECT adset_key, n, r_stop, cpa_rate, SUM(spend) AS s FROM day_all GROUP BY 1, 2, 3, 4) d
+                  LEFT JOIN (SELECT adset_key, n, count(*) AS u, count(*) FILTER (WHERE is_reg) AS g, count(*) FILTER (WHERE is_ftd) AS f
+                             FROM pl_all GROUP BY 1, 2) p USING (adset_key, n)) q
+            WINDOW w AS (PARTITION BY adset_key ORDER BY n)) t) z;
+
+CREATE TEMP TABLE day_ad AS SELECT t.* FROM day_all t JOIN alive USING (adset_key, n) WHERE alive.ok;
+CREATE TEMP TABLE pl0 AS SELECT p.* FROM pl_all p JOIN alive USING (adset_key, n) WHERE alive.ok ORDER BY row_id, i;
 
 INSERT INTO dw.fact_campaign_daily
 SELECT to_char(t.dt, 'YYYYMMDD')::int, t.adset_key, t.creative_key, t.account_key, t.buyer_key, t.geo_key, t.landing_key, t.offer_key,
@@ -143,12 +164,12 @@ WHERE e.ok;
 
 INSERT INTO dw.fact_player_event
 SELECT nextval('ev_seq'), to_char(dt + late_days, 'YYYYMMDD')::int, player_key, adset_key, geo_key, offer_key,
-       'ftd', ROUND((20 + random() * 60)::numeric, 2), cpa_rate, dt + late_days + TIME '12:00'
+       'ftd', (ARRAY[20, 20, 20, 25, 25, 30, 30, 40, 50, 50, 100, 200])[1 + floor(random() * 12)::int], cpa_rate, dt + late_days + TIME '12:00'
 FROM pl WHERE is_ftd;
 
 INSERT INTO dw.fact_player_event
 SELECT nextval('ev_seq'), to_char(dd, 'YYYYMMDD')::int, player_key, adset_key, geo_key, offer_key,
-       'redeposit', ROUND((30 + random() * 120)::numeric, 2), 0, dd + TIME '18:00'
+       'redeposit', (ARRAY[20, 25, 30, 50, 50, 70, 100, 100, 150, 200, 300, 500])[1 + floor(random() * 12)::int], 0, dd + TIME '18:00'
 FROM pl
 CROSS JOIN LATERAL generate_series(1, 3) k
 CROSS JOIN LATERAL (SELECT LEAST(dt + late_days + k * 5, DATE '2026-12-31') AS dd) x

@@ -21,7 +21,7 @@ FEATURES = ["ctr", "uv_cost", "reg_cost", "ftd", "ctr_change", "uv_cost_change"]
 UV_MAX, REG_MAX = 15, 30
 
 
-def load(min_days=6):
+def load(min_days=4):
     with psycopg2.connect(DSN) as con, con.cursor() as cur:
         cur.execute((HERE / "features.sql").read_text(encoding="utf8"), {"min_days": min_days})
         df = pd.DataFrame(cur.fetchall(), columns=[c.name for c in cur.description])

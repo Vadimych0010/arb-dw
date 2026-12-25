@@ -1,53 +1,53 @@
 {
-  "adsets": 399,
-  "tested": 330,
+  "adsets": 496,
+  "tested": 410,
   "best": "Регресія Пуассона",
   "models": {
     "Середня ціна": {
-      "deviance": 1.473,
-      "mae_ftd": 0.819
+      "deviance": 1.089,
+      "mae_ftd": 0.601
     },
     "Регресія Пуассона": {
-      "deviance": 1.238,
-      "mae_ftd": 0.729
+      "deviance": 1.0,
+      "mae_ftd": 0.561
     },
     "Random Forest": {
-      "deviance": 1.352,
-      "mae_ftd": 0.792
+      "deviance": 1.019,
+      "mae_ftd": 0.56
     },
     "Gradient Boosting": {
-      "deviance": 1.303,
-      "mae_ftd": 0.768
+      "deviance": 1.039,
+      "mae_ftd": 0.565
     }
   },
   "decisions": {
     "Лишити": {
-      "adsets": 73,
-      "ftd": 92,
-      "ftd_price": 139.7
+      "adsets": 45,
+      "ftd": 60,
+      "ftd_price": 119.7
     },
     "Ще день": {
-      "adsets": 155,
-      "ftd": 117,
-      "ftd_price": 240.4
+      "adsets": 210,
+      "ftd": 138,
+      "ftd_price": 236.2
     },
     "Пауза": {
-      "adsets": 102,
-      "ftd": 46,
-      "ftd_price": 395.6
+      "adsets": 155,
+      "ftd": 54,
+      "ftd_price": 412.7
     },
     "Усі": {
-      "adsets": 330,
-      "ftd": 255,
-      "ftd_price": 232.0
+      "adsets": 410,
+      "ftd": 252,
+      "ftd_price": 246.3
     }
   },
   "weights": {
-    "ctr": 0.22,
-    "uv_cost": -0.02,
-    "reg_cost": -0.07,
-    "ftd": 0.25,
-    "ctr_change": 0.14,
-    "uv_cost_change": -0.03
+    "ctr": 0.1,
+    "uv_cost": -0.4,
+    "reg_cost": -0.19,
+    "ftd": 0.14,
+    "ctr_change": 0.11,
+    "uv_cost_change": -0.05
   }
 }

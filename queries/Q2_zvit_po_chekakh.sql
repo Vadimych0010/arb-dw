@@ -1,4 +1,4 @@
--- Q2. Звіт по чеках: сума депозитів гравців у % від спенду, 10 кампаній з найнижчим чеком
+-- Q2. Звіт по чеках: сума депозитів гравців у % від спенду, 10 кампаній з найнижчим чеком (від 10 FTD)
 WITH sp AS (
     SELECT s.campaign_id, SUM(f.spend) AS spend
     FROM dw.fact_campaign_daily f
@@ -19,5 +19,6 @@ SELECT campaign_id, sp.spend, dep.deposits_sum,
        ROUND(100.0 * dep.redep_players / NULLIF(dep.ftd_players, 0), 1) AS redeposit_share_pct
 FROM sp
 JOIN dep USING (campaign_id)
+WHERE dep.ftd_players >= 10
 ORDER BY check_pct
 LIMIT 10;
